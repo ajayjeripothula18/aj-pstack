@@ -15,8 +15,8 @@ ROOT = Path(__file__).resolve().parent.parent
 LOCK_FILE = ROOT / "pstack.lock"
 
 REF_PATTERNS = [
-    re.compile(r"\bpstack:([a-z0-9][a-z0-9-]*)"),
-    re.compile(r"(?:<pstack>|pstack)/skills/([a-z0-9][a-z0-9-]*)"),
+    re.compile(r"\bpstack:([a-z0-9][a-z0-9-]*)(?![a-z0-9_-])"),
+    re.compile(r"(?:^|[\s(`\"'<])(?:<pstack>|pstack)/skills/([a-z0-9][a-z0-9-]*)(?![a-z0-9_-])"),
 ]
 
 
@@ -58,9 +58,10 @@ def fetch_pinned_skills(repo: str, skills_path: str, sha: str) -> set[str]:
 
 def iter_doc_files() -> list[Path]:
     files: list[Path] = []
-    agents_md = ROOT / "AGENTS.md"
-    if agents_md.is_file():
-        files.append(agents_md)
+    for doc_name in ("AGENTS.md", "README.md"):
+        doc_path = ROOT / doc_name
+        if doc_path.is_file():
+            files.append(doc_path)
     skills_dir = ROOT / "skills"
     if skills_dir.is_dir():
         for md_file in sorted(skills_dir.glob("aj-*/**/*.md")):
@@ -86,8 +87,6 @@ def main() -> int:
             for pattern in REF_PATTERNS:
                 for match in pattern.finditer(line):
                     skill_name = match.group(1)
-                    if "<" in skill_name or ">" in skill_name:
-                        continue
                     refs_checked += 1
                     if skill_name not in pinned_skills:
                         failures.append(

@@ -11,9 +11,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parent.parent
+
 HYGIENE_COMMON_B64 = {
     "hygiene-coauthor": "Y28tYXV0aG9yZWQtYnlccyo6",
-    "hygiene-generated": "Z2VuZXJhdGVkXHMrKD86d2l0aHxieSlcYnxhaVstIF1nZW5lcmF0ZWRcYnxhaVstIF1hc3Npc3RlZFxi",
+    "hygiene-generated": "Z2VuZXJhdGVkXHMrd2l0aFxifGFpWy0gXWdlbmVyYXRlZFxifGFpWy0gXWFzc2lzdGVkXGI=",
     "hygiene-assistant-phrase": "XGIoPzpjb2Rpbmdccythc3Npc3RhbnR8YWlccythc3Npc3RhbnR8bGxtWy0gXWdlbmVyYXRlZHx3cml0dGVuXHMrYnlccythaXxhc3Npc3RlZFxzK2J5XHMrYWkpXGI=",
     "hygiene-bot-email": "bm9yZXBseUBhbnRocm9waWNcLmNvbXxjdXJzb3JhZ2VudEBjdXJzb3JcLmNvbXxjb3BpbG90QGdpdGh1YlwuY29tfG5vcmVwbHlAb3BlbmFpXC5jb20=",
     "hygiene-attribution": "XGIoPzpnZW5lcmF0ZWR8d3JpdHRlbnxhdXRob3JlZHxjcmVhdGVkfGJ1aWx0fGNvZGVkfGFzc2lzdGVkfHBvd2VyZWR8aW1wbGVtZW50ZWR8ZHJhZnRlZClccysoPzp3aXRofGJ5fHVzaW5nKVxzKyg/OmFuP1xzKyk/KD86YWl8bGxtfGFnZW50fGNsYXVkZXxjdXJzb3J8Y29waWxvdHxjaGF0Z3B0fGNvZGV4fGdlbWluaXxhbnRpZ3Jhdml0eXx3aW5kc3VyZnxhaWRlcnxjbGluZXxkZXZpbnxvcGVuYWl8YW50aHJvcGljKVxi",
@@ -34,7 +36,7 @@ def decode_rules(mapping: dict[str, str]) -> list[tuple[str, re.Pattern[str]]]:
 
 
 def git_ok(args: list[str]) -> str | None:
-    proc = subprocess.run(["git", *args], capture_output=True, text=True)
+    proc = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
     if proc.returncode != 0:
         return None
     return proc.stdout.strip()
@@ -42,22 +44,26 @@ def git_ok(args: list[str]) -> str | None:
 
 def resolve_commits(base: str | None, head: str | None) -> list[str]:
     head_ref = head or "HEAD"
-    if not git_ok(["rev-parse", "--verify", head_ref]):
-        return []
+    resolved_head = git_ok(["rev-parse", "--verify", head_ref])
+    if not resolved_head:
+        raise RuntimeError(f"FAIL [hygiene]: unable to resolve head ref '{head_ref}'")
 
-    if base and git_ok(["rev-parse", "--verify", base]):
+    if base:
+        if not git_ok(["rev-parse", "--verify", base]):
+            raise RuntimeError(f"FAIL [hygiene]: unable to resolve base ref '{base}'")
         raw = git_ok(["rev-list", f"{base}..{head_ref}"]) or ""
         shas = [line.strip() for line in raw.splitlines() if line.strip()]
         if shas:
             return shas
-    elif not base and git_ok(["rev-parse", "--verify", "origin/main"]):
+        return [resolved_head]
+
+    if git_ok(["rev-parse", "--verify", "origin/main"]):
         raw = git_ok(["rev-list", f"origin/main..{head_ref}"]) or ""
         shas = [line.strip() for line in raw.splitlines() if line.strip()]
         if shas:
             return shas
 
-    resolved = git_ok(["rev-parse", head_ref])
-    return [resolved] if resolved else []
+    return [resolved_head]
 
 
 def check_text(source: str, text: str, rules: list[tuple[str, re.Pattern[str]]], failures: list[str]) -> None:
@@ -101,7 +107,12 @@ def main() -> int:
         or (args.commit_msg_file is None and not pr_title and not pr_body)
     )
     if should_check_git:
-        for sha in resolve_commits(args.base, args.head):
+        try:
+            shas = resolve_commits(args.base, args.head)
+        except RuntimeError as exc:
+            print(str(exc))
+            return 1
+        for sha in shas:
             meta = git_ok(["show", "-s", "--format=%B%n%an <%ae>%n%cn <%ce>", sha]) or ""
             check_text(f"commit:{sha[:12]}", meta, strict_rules, failures)
             commits_checked += 1

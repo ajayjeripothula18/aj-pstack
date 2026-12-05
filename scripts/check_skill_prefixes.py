@@ -28,8 +28,18 @@ DROPPED_SKILL_NAMES = {
 BANNED_TOP_DIRS = ("hooks", "modes")
 
 
+def strip_inline_comment(val: str) -> str:
+    if not val:
+        return ""
+    if val[0] in ("'", '"') and len(val) >= 2:
+        quote = val[0]
+        end = val.find(quote, 1)
+        if end != -1:
+            return val[1:end].strip()
+    return re.split(r"\s+#", val, maxsplit=1)[0].strip()
+
+
 def parse_frontmatter(skill_md: Path) -> tuple[dict[str, str], list[str]]:
-    errors: list[str] = []
     text = skill_md.read_text(encoding="utf-8")
     lines = text.splitlines()
     if not lines or lines[0].strip() != "---":
@@ -44,17 +54,39 @@ def parse_frontmatter(skill_md: Path) -> tuple[dict[str, str], list[str]]:
         return {}, [f"FAIL [prefix]: {skill_md.relative_to(ROOT)} missing YAML frontmatter closing '---'"]
 
     data: dict[str, str] = {}
-    for raw_line in lines[1:end_idx]:
-        if not raw_line.strip() or raw_line.lstrip().startswith("#"):
-            continue
-        if raw_line[0].isspace():
+    fm_lines = lines[1:end_idx]
+    idx = 0
+    while idx < len(fm_lines):
+        raw_line = fm_lines[idx]
+        if not raw_line.strip() or raw_line.lstrip().startswith("#") or raw_line[0].isspace():
+            idx += 1
             continue
         match = re.match(r"^([A-Za-z0-9_-]+)\s*:\s*(.*)$", raw_line)
-        if match:
-            key = match.group(1).strip()
-            val = match.group(2).strip().strip("'\"")
-            data[key] = val
-    return data, errors
+        if not match:
+            idx += 1
+            continue
+
+        key = match.group(1).strip()
+        raw_val = match.group(2).strip()
+        is_block = raw_val in ("|", ">", "|-", ">-", "|+", ">+")
+        if is_block or raw_val == "":
+            cont_lines: list[str] = []
+            next_idx = idx + 1
+            while next_idx < len(fm_lines):
+                nxt = fm_lines[next_idx]
+                if nxt.strip() == "" or nxt[0].isspace():
+                    if nxt.strip():
+                        cont_lines.append(nxt.strip())
+                    next_idx += 1
+                    continue
+                break
+            data[key] = " ".join(cont_lines).strip()
+            idx = next_idx
+            continue
+
+        data[key] = strip_inline_comment(raw_val)
+        idx += 1
+    return data, []
 
 
 def main() -> int:
@@ -74,7 +106,7 @@ def main() -> int:
             continue
         if container != Path("skills"):
             for entry in sorted(container_path.iterdir()):
-                if entry.is_dir():
+                if not entry.name.startswith("."):
                     failures.append(
                         f"FAIL [prefix]: skills must only live under skills/aj-<name>/, found '{entry.relative_to(ROOT)}'"
                     )

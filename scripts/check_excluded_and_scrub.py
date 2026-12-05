@@ -62,8 +62,10 @@ def main() -> int:
                 if pattern.search(rel):
                     failures.append(f"FAIL [{rid}]: {rel} (redacted path)")
 
+    IGNORED_DIRS = {".git", "__pycache__", ".worktrees", ".artifacts"}
+
     for dirpath, dirnames, filenames in os.walk(ROOT):
-        dirnames[:] = sorted(d for d in dirnames if d != ".git")
+        dirnames[:] = sorted(d for d in dirnames if d not in IGNORED_DIRS)
         for filename in sorted(filenames):
             full_path = Path(dirpath) / filename
             rel_posix = full_path.relative_to(ROOT).as_posix()
@@ -82,10 +84,17 @@ def main() -> int:
             except UnicodeDecodeError:
                 continue
 
+            matched_rules_in_file: set[str] = set()
             for lineno, line in enumerate(content.splitlines(), start=1):
                 for rid, pattern in scrub_rules:
                     if pattern.search(line):
+                        matched_rules_in_file.add(rid)
                         failures.append(f"FAIL [{rid}]: {rel_posix}:{lineno} (redacted)")
+
+            collapsed = re.sub(r"\s*\n\s*", " ", content)
+            for rid, pattern in scrub_rules:
+                if rid not in matched_rules_in_file and pattern.search(collapsed):
+                    failures.append(f"FAIL [{rid}]: {rel_posix}:multiline (redacted)")
 
     if failures:
         for item in failures:

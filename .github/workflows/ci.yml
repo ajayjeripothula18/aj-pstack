@@ -39,7 +39,10 @@ jobs:
               --base "origin/${{ github.base_ref }}" \
               --head HEAD
           else
-            if git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+            BEFORE="${{ github.event.before }}"
+            if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+              python3 scripts/check_commit_and_pr_hygiene.py --base "$BEFORE" --head HEAD
+            elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
               python3 scripts/check_commit_and_pr_hygiene.py --base HEAD~1 --head HEAD
             else
               python3 scripts/check_commit_and_pr_hygiene.py --head HEAD
