@@ -11,6 +11,9 @@ npx skills add ajayjeripothula18/aj-pstack
 ## Published Skills
 
 - `aj-mode` — spec-driven delivery orchestrator (`sdd-delivery`) that locates `pstack` across Cursor, Claude Code, Antigravity, or the pinned repository fallback (`vendor/pstack/skills/`) and reads `pstack` skills directly from disk. Built on `pstack:poteto-mode`.
+- `aj-intake` — normalizes tickets from issue trackers, chat threads, CI logs, spreadsheets, and screenshots, verifies premises against current code before asking questions, and writes local snapshots.
+- `aj-handoff` — builds clean, review-ready pull request handoff bundles with reviewer walkthroughs, blast radius, local evidence paths, and rollback notes.
+- `aj-review-response` — audits human PR review comments against current `HEAD` and specs, proves valid fixes with failing-first reproductions, and drafts concise per-thread replies.
 
 ## Installing `pstack`
 
