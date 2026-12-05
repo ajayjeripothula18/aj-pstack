@@ -8,6 +8,10 @@ Personal `aj-*` agent skills designed to work alongside Lauren Tan's [pstack](ht
 npx skills add ajayjeripothula18/aj-pstack
 ```
 
+## Published Skills
+
+- `aj-mode` — spec-driven delivery orchestrator (`sdd-delivery`) that locates `pstack` across Cursor, Claude Code, Antigravity, or the pinned repository fallback (`vendor/pstack/skills/`) and reads `pstack` skills directly from disk. Built on `pstack:poteto-mode`.
+
 ## Installing `pstack`
 
 `aj-pstack` pins `pstack` in [pstack.lock](pstack.lock) (currently SHA `eae858f3b0c8f6feb1cc2b37095d13133261fc58`, version `0.15.51`).
@@ -23,9 +27,12 @@ npx skills add ajayjeripothula18/aj-pstack
   npx skills add https://github.com/cursor/plugins/tree/eae858f3b0c8f6feb1cc2b37095d13133261fc58/pstack/skills --skill '*' -g -a antigravity
   ```
 
+Remote environments without a global `~/.gemini/config/skills` install fall back to the untouched pinned `pstack` copy under `vendor/pstack/`, which sits outside `npx skills` discovery roots so `npx skills add ajayjeripothula18/aj-pstack` installs only `aj-*` skills.
+
 ## Repository Layout
 
-- `skills/` — published `aj-*` skills (added incrementally across v1 pull requests)
+- `skills/` — published `aj-*` skills
+- `vendor/pstack/` — untouched pinned `pstack` copy for remote environments lacking global `pstack`
 - `pstack.lock` — pinned `cursor/plugins` `pstack` commit SHA and version
 - `scripts/` — CI validation checks
 - `AGENTS.md` — repository rules and conventions
