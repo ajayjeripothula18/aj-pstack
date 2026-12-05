@@ -2,7 +2,7 @@
 
 Save to `.aj-pstack/evidence/<slug>/SUMMARY.md` (keep `.aj-pstack/` untracked via `.gitignore` or `.git/info/exclude`). Sanitize all tokens, cookies, credentials, and private paths before attaching artifacts to a pull request.
 
-```markdown
+````markdown
 # Evidence Summary: <TICKET-ID / feature-slug>
 
 - **Repository**: `<repo-name>`
@@ -31,4 +31,4 @@ $ <exact sanitized command>
 ## Unverified / manual verification required
 
 - <List any check blocked by environment limits with exact commands or steps to run locally, or "None.">
-```
+````
