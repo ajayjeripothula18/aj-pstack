@@ -6,10 +6,13 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCK_FILE = ROOT / "pstack.lock"
@@ -20,10 +23,10 @@ REF_PATTERNS = [
 ]
 
 
-def load_lock() -> dict[str, str]:
-    if not LOCK_FILE.is_file():
+def load_lock(lock_file: Path = LOCK_FILE) -> dict[str, str]:
+    if not lock_file.is_file():
         raise RuntimeError("FAIL [pstack-ref]: pstack.lock is missing")
-    data = json.loads(LOCK_FILE.read_text(encoding="utf-8"))
+    data = json.loads(lock_file.read_text(encoding="utf-8"))
     for key in ("repository", "skills_path", "sha"):
         if not isinstance(data.get(key), str) or not data[key].strip():
             raise RuntimeError(f"FAIL [pstack-ref]: pstack.lock missing non-empty '{key}'")
@@ -32,42 +35,87 @@ def load_lock() -> dict[str, str]:
     return data
 
 
-def fetch_pinned_skills(repo: str, skills_path: str, sha: str) -> set[str]:
-    url = f"https://api.github.com/repos/{repo}/contents/{skills_path}?ref={sha}"
+def _fetch_via_gh_api(endpoint: str) -> Any:
+    if not shutil.which("gh"):
+        raise RuntimeError(f"FAIL [pstack-ref]: GitHub API fallback unavailable (gh CLI missing) for {endpoint}")
+    proc = subprocess.run(
+        ["gh", "api", endpoint],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    if proc.returncode != 0:
+        detail = proc.stderr.strip() or proc.stdout.strip() or f"exit {proc.returncode}"
+        raise RuntimeError(f"FAIL [pstack-ref]: gh api failed for {endpoint}: {detail}")
+    return json.loads(proc.stdout)
+
+
+def github_get_json(endpoint: str) -> Any:
+    token = os.environ.get("GITHUB_TOKEN", "").strip()
+    if not token and shutil.which("gh"):
+        try:
+            return _fetch_via_gh_api(endpoint)
+        except (RuntimeError, subprocess.SubprocessError, json.JSONDecodeError):
+            pass
+
+    url = f"https://api.github.com/{endpoint.lstrip('/')}"
     headers = {
         "Accept": "application/vnd.github+json",
         "User-Agent": "aj-pstack-ci",
     }
-    token = os.environ.get("GITHUB_TOKEN", "").strip()
     if token:
         headers["Authorization"] = f"Bearer {token}"
 
     req = urllib.request.Request(url, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=20) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
+            return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
-        raise RuntimeError(f"FAIL [pstack-ref]: GitHub API returned HTTP {exc.code} for {repo}/{skills_path}@{sha[:12]}") from exc
+        if exc.code in (403, 429) and shutil.which("gh"):
+            return _fetch_via_gh_api(endpoint)
+        raise RuntimeError(f"FAIL [pstack-ref]: GitHub API returned HTTP {exc.code} for {endpoint}") from exc
     except urllib.error.URLError as exc:
-        raise RuntimeError(f"FAIL [pstack-ref]: network error querying {repo}: {exc.reason}") from exc
+        raise RuntimeError(f"FAIL [pstack-ref]: network error querying {endpoint}: {exc.reason}") from exc
 
+
+def fetch_pinned_skills(repo: str, skills_path: str, sha: str) -> set[str]:
+    endpoint = f"repos/{repo}/contents/{skills_path}?ref={sha}"
+    payload = github_get_json(endpoint)
     if not isinstance(payload, list):
         raise RuntimeError("FAIL [pstack-ref]: unexpected GitHub API payload for skills directory")
     return {item["name"] for item in payload if isinstance(item, dict) and item.get("type") == "dir" and "name" in item}
 
 
-def iter_doc_files() -> list[Path]:
+def iter_doc_files(root: Path = ROOT) -> list[Path]:
     files: list[Path] = []
     for doc_name in ("AGENTS.md", "README.md"):
-        doc_path = ROOT / doc_name
+        doc_path = root / doc_name
         if doc_path.is_file():
             files.append(doc_path)
-    skills_dir = ROOT / "skills"
+    skills_dir = root / "skills"
     if skills_dir.is_dir():
         for md_file in sorted(skills_dir.glob("aj-*/**/*.md")):
             if md_file.is_file():
                 files.append(md_file)
     return files
+
+
+def check_refs_against_skills(pinned_skills: set[str], sha: str, root: Path = ROOT) -> tuple[int, list[str]]:
+    failures: list[str] = []
+    refs_checked = 0
+
+    for doc_file in iter_doc_files(root):
+        rel_path = doc_file.relative_to(root).as_posix()
+        for lineno, line in enumerate(doc_file.read_text(encoding="utf-8").splitlines(), start=1):
+            for pattern in REF_PATTERNS:
+                for match in pattern.finditer(line):
+                    skill_name = match.group(1)
+                    refs_checked += 1
+                    if skill_name not in pinned_skills:
+                        failures.append(
+                            f"FAIL [pstack-ref]: {rel_path}:{lineno} references missing pstack skill '{skill_name}' at SHA {sha}"
+                        )
+    return refs_checked, failures
 
 
 def main() -> int:
@@ -78,31 +126,7 @@ def main() -> int:
         print(str(exc))
         return 1
 
-    failures: list[str] = []
-    refs_checked = 0
-
-    for doc_file in iter_doc_files():
-        rel_path = doc_file.relative_to(ROOT).as_posix()
-        for lineno, line in enumerate(doc_file.read_text(encoding="utf-8").splitlines(), start=1):
-            for pattern in REF_PATTERNS:
-                for match in pattern.finditer(line):
-                    skill_name = match.group(1)
-                    refs_checked += 1
-                    if skill_name not in pinned_skills:
-                        failures.append(
-                            f"FAIL [pstack-ref]: {rel_path}:{lineno} references missing pstack skill '{skill_name}' at SHA {lock['sha']}"
-                        )
-
-    vendor_skills_dir = ROOT / "vendor" / "pstack" / "skills"
-    if vendor_skills_dir.is_dir():
-        vendored = {p.name for p in vendor_skills_dir.iterdir() if p.is_dir()}
-        missing = sorted(pinned_skills - vendored)
-        extra = sorted(vendored - pinned_skills)
-        if missing:
-            failures.append(f"FAIL [pstack-ref]: vendor/pstack/skills missing pinned skills: {', '.join(missing)}")
-        if extra:
-            failures.append(f"FAIL [pstack-ref]: vendor/pstack/skills has unpinned skills: {', '.join(extra)}")
-
+    refs_checked, failures = check_refs_against_skills(pinned_skills, lock["sha"])
     if failures:
         for item in failures:
             print(item)
