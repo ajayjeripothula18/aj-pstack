@@ -18,6 +18,7 @@ npx skills add ajayjeripothula18/aj-pstack
 - `aj-test-audit` — audits behavioral test coverage across happy paths, boundaries, auth, state transitions, and concurrency, and drives failing-first TDD fixes.
 - `aj-spec` — creates living project specifications (`PRD`, `ARCHITECTURE`, `DATA_MODEL`, `API`, `ADR` records) and decomposes specs into ordered vertical Linear slices.
 - `aj-multi-repo` — coordinates cross-repo contract changes with isolated worktrees, safe dependency links, port-ownership checks, and ordered PR handoffs.
+- `aj-evidence` — captures reproducible runtime, API, database, test, and UI before/after evidence bundles using permissive tooling with fail-closed reporting.
 
 ## Installing `pstack`
 
