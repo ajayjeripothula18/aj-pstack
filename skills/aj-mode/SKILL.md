@@ -16,13 +16,12 @@ Pick the first available location for the active environment. When multiple vers
 
 - **Cursor**: `%USERPROFILE%\.cursor\plugins\cache\cursor-public\pstack\<sha>\skills\` (confirmed Windows path example: `C:\Users\ajayn\.cursor\plugins\cache\cursor-public\pstack\eae858f3b0c8f6feb1cc2b37095d13133261fc58\skills\poteto-mode`) or `~/.cursor/plugins/cache/*/pstack/*/skills/`.
 - **Claude Code**: `~/.claude/plugins/cache/*/pstack/<version>/skills/`. Also read `<pstack>/docs/harness/claude-code.md` once per session to map Cursor tool and subagent names to Claude Code equivalents.
-- **Antigravity**: `~/.gemini/config/skills/` (verify `poteto-mode/SKILL.md` exists there). If missing locally, install the pinned release with:
+- **Antigravity**: `~/.gemini/config/skills/` (verify `poteto-mode/SKILL.md` exists there). If missing locally or in a remote session, install the release pinned in `pstack.lock` non-interactively with:
 
   ```bash
-  npx skills add https://github.com/cursor/plugins/tree/eae858f3b0c8f6feb1cc2b37095d13133261fc58/pstack/skills --skill '*' -g -a antigravity
+  SHA=$(python3 -c 'import json; print(json.load(open("pstack.lock"))["sha"])')
+  npx --yes skills add "https://github.com/cursor/plugins/tree/${SHA}/pstack/skills" --skill '*' -g -a antigravity -y
   ```
-
-- **Pinned repository fallback (remote environments without global `pstack`)**: `<repo>/vendor/pstack/skills/`, which mirrors `cursor/plugins` at the SHA pinned in `pstack.lock`.
 
 Verify that `<pstack_skills>/poteto-mode/SKILL.md` exists. If none of the paths above contains `pstack`, stop and report the install command for the current host.
 
