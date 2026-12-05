@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check skill prefixes and layout
+        run: python3 scripts/check_skill_prefixes.py
+
+      - name: Check excluded files and scrub list
+        run: python3 scripts/check_excluded_and_scrub.py
+
+      - name: Check commit and pull request hygiene
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            python3 scripts/check_commit_and_pr_hygiene.py \
+              --base "origin/${{ github.base_ref }}" \
+              --head HEAD
+          else
+            BEFORE="${{ github.event.before }}"
+            if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+              python3 scripts/check_commit_and_pr_hygiene.py --base "$BEFORE" --head HEAD
+            elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+              python3 scripts/check_commit_and_pr_hygiene.py --base HEAD~1 --head HEAD
+            else
+              python3 scripts/check_commit_and_pr_hygiene.py --head HEAD
+            fi
+          fi
+
+      - name: Check pstack skill references
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/check_pstack_refs.py

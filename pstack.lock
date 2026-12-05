@@ -1,0 +1,7 @@
+{
+  "repository": "cursor/plugins",
+  "path": "pstack",
+  "skills_path": "pstack/skills",
+  "sha": "eae858f3b0c8f6feb1cc2b37095d13133261fc58",
+  "version": "0.15.51"
+}
