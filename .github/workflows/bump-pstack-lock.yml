@@ -1,0 +1,69 @@
+name: Weekly pstack.lock Pin Bump
+
+on:
+  schedule:
+    - cron: "0 9 * * 1"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Preview pin bump without opening a pull request"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  bump-pstack-lock:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check upstream pstack pin
+        id: bump
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            python3 scripts/bump_pstack_lock.py --dry-run --github-output "$GITHUB_OUTPUT"
+          else
+            python3 scripts/bump_pstack_lock.py --write --pr-body-out /tmp/bump-pr-body.md --github-output "$GITHUB_OUTPUT"
+          fi
+
+      - name: Commit, verify hygiene, and open or update PR
+        if: steps.bump.outputs.updated == 'true' && inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_TITLE: ${{ steps.bump.outputs.pr_title }}
+          BUMP_BRANCH: ${{ steps.bump.outputs.branch }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BUMP_BRANCH"
+          git add pstack.lock
+          git commit -m "$PR_TITLE"
+
+          python3 scripts/check_commit_and_pr_hygiene.py \
+            --base origin/main \
+            --head HEAD \
+            --pr-title "$PR_TITLE" \
+            --pr-body-file /tmp/bump-pr-body.md
+
+          git push --force-with-lease -u origin "$BUMP_BRANCH"
+
+          EXISTING_PR=$(gh pr list --head "$BUMP_BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$EXISTING_PR" ]; then
+            gh pr edit "$EXISTING_PR" --title "$PR_TITLE" --body-file /tmp/bump-pr-body.md
+          else
+            gh pr create --base main --head "$BUMP_BRANCH" --title "$PR_TITLE" --body-file /tmp/bump-pr-body.md
+          fi

@@ -10,7 +10,7 @@ npx skills add ajayjeripothula18/aj-pstack
 
 ## Published Skills
 
-- `aj-mode` — spec-driven delivery orchestrator (`sdd-delivery`) that locates `pstack` across Cursor, Claude Code, Antigravity, or the pinned repository fallback (`vendor/pstack/skills/`) and reads `pstack` skills directly from disk. Built on `pstack:poteto-mode`.
+- `aj-mode` — spec-driven delivery orchestrator (`sdd-delivery`) that locates Lauren Tan's global `pstack` install across Cursor, Claude Code, or Antigravity and reads `pstack` skills directly from disk. Built on `pstack:poteto-mode`.
 - `aj-intake` — normalizes tickets from issue trackers, chat threads, CI logs, spreadsheets, and screenshots, verifies premises against current code before asking questions, and writes local snapshots.
 - `aj-handoff` — builds clean, review-ready pull request handoff bundles with reviewer walkthroughs, blast radius, local evidence paths, and rollback notes.
 - `aj-review-response` — audits human PR review comments against current `HEAD` and specs, proves valid fixes with failing-first reproductions, and drafts concise per-thread replies.
@@ -22,7 +22,7 @@ npx skills add ajayjeripothula18/aj-pstack
 
 ## Installing `pstack`
 
-`aj-pstack` pins `pstack` in [pstack.lock](pstack.lock) (currently SHA `eae858f3b0c8f6feb1cc2b37095d13133261fc58`, version `0.15.51`).
+`aj-pstack` pins `pstack` in [pstack.lock](pstack.lock) (currently SHA `eae858f3b0c8f6feb1cc2b37095d13133261fc58`, version `0.15.51`). `pstack` is installed globally rather than vendored in this repository.
 
 - **Cursor**: install the `pstack` plugin from the Cursor marketplace (`/add-plugin pstack`).
 - **Claude Code**:
@@ -30,24 +30,24 @@ npx skills add ajayjeripothula18/aj-pstack
   /plugin marketplace add cursor/plugins
   /plugin install pstack@cursor-plugins
   ```
-- **Antigravity**:
+- **Antigravity (local and remote sessions)**:
   ```bash
-  npx skills add https://github.com/cursor/plugins/tree/eae858f3b0c8f6feb1cc2b37095d13133261fc58/pstack/skills --skill '*' -g -a antigravity
+  SHA=$(python3 -c 'import json; print(json.load(open("pstack.lock"))["sha"])')
+  npx --yes skills add "https://github.com/cursor/plugins/tree/${SHA}/pstack/skills" --skill '*' -g -a antigravity -y
   ```
-
-Remote environments without a global `~/.gemini/config/skills` install fall back to the untouched pinned `pstack` copy under `vendor/pstack/`, which sits outside `npx skills` discovery roots so `npx skills add ajayjeripothula18/aj-pstack` installs only `aj-*` skills.
+  Pass `-y` in non-interactive or remote sessions so `skills add` installs all `pstack` skills into `~/.gemini/config/skills/` without waiting on a prompt.
 
 ## Repository Layout
 
 - `skills/` — published `aj-*` skills
-- `vendor/pstack/` — untouched pinned `pstack` copy for remote environments lacking global `pstack`
 - `pstack.lock` — pinned `cursor/plugins` `pstack` commit SHA and version
-- `scripts/` — CI validation checks
+- `scripts/` — CI validation checks and `pstack.lock` pin-bump automation
+- `tests/` — unit tests for skill helpers and pin-bump scripts
 - `AGENTS.md` — repository rules and conventions
 - `NOTICE` — upstream attribution and Lauren Tan's MIT license notice
 - `LICENSE` — MIT license for `aj-pstack`
 
-## CI Checks
+## CI Checks and Pin Automation
 
 Pull requests and pushes to `main` run four blocking checks via `.github/workflows/ci.yml`:
 
@@ -55,6 +55,8 @@ Pull requests and pushes to `main` run four blocking checks via `.github/workflo
 2. **Excluded files & scrub list** (`scripts/check_excluded_and_scrub.py`) — blocks forbidden filenames/paths and private or internal terminology.
 3. **Commit & PR hygiene** (`scripts/check_commit_and_pr_hygiene.py`) — blocks co-author trailers, attribution banners, and tool mentions in commit history and pull request text.
 4. **Pinned `pstack` references** (`scripts/check_pstack_refs.py`) — verifies every `pstack` skill reference exists in `cursor/plugins` at the commit SHA pinned in `pstack.lock`.
+
+A weekly GitHub Actions job (`.github/workflows/bump-pstack-lock.yml`, backed by `scripts/bump_pstack_lock.py`) checks upstream `cursor/plugins` for newer `pstack` commits and opens a pull request updating `pstack.lock` only after checking all `aj-*` references against the candidate SHA.
 
 ## Attribution
 

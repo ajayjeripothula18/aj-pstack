@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-IGNORED_TOP_DIRS = {".git", "vendor"}
+IGNORED_TOP_DIRS = {".git"}
 DISCOVERY_CONTAINERS = [
     Path("skills"),
     Path(".agents/skills"),
