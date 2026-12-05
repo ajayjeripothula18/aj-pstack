@@ -14,6 +14,8 @@ npx skills add ajayjeripothula18/aj-pstack
 - `aj-intake` — normalizes tickets from issue trackers, chat threads, CI logs, spreadsheets, and screenshots, verifies premises against current code before asking questions, and writes local snapshots.
 - `aj-handoff` — builds clean, review-ready pull request handoff bundles with reviewer walkthroughs, blast radius, local evidence paths, and rollback notes.
 - `aj-review-response` — audits human PR review comments against current `HEAD` and specs, proves valid fixes with failing-first reproductions, and drafts concise per-thread replies.
+- `aj-review-loop` — runs local, blind fresh-context review and fix convergence across Tier 0 (with scored cycle reports), Tier 1, and Tier 2 until reaching `5/5`.
+- `aj-test-audit` — audits behavioral test coverage across happy paths, boundaries, auth, state transitions, and concurrency, and drives failing-first TDD fixes.
 
 ## Installing `pstack`
 
