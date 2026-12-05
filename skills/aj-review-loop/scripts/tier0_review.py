@@ -32,29 +32,52 @@ def run_git(repo_dir: Path, args: list[str]) -> subprocess.CompletedProcess[str]
     )
 
 
+def validate_git_context(repo_dir: Path, base_branch: str) -> tuple[str, str]:
+    inside = run_git(repo_dir, ["rev-parse", "--is-inside-work-tree"])
+    if inside.returncode != 0 or inside.stdout.strip() != "true":
+        detail = inside.stderr.strip() or inside.stdout.strip() or "not a git repository"
+        raise ValueError(f"Invalid repository path '{repo_dir}': {detail}")
+
+    base_check = run_git(repo_dir, ["rev-parse", "--verify", base_branch])
+    if base_check.returncode != 0:
+        detail = base_check.stderr.strip() or f"ref '{base_branch}' not found"
+        raise ValueError(f"Invalid base branch '{base_branch}': {detail}")
+
+    head_proc = run_git(repo_dir, ["rev-parse", "--short", "HEAD"])
+    if head_proc.returncode != 0 or not head_proc.stdout.strip():
+        detail = head_proc.stderr.strip() or "unable to resolve HEAD"
+        raise ValueError(f"Invalid HEAD in '{repo_dir}': {detail}")
+
+    branch_proc = run_git(repo_dir, ["branch", "--show-current"])
+    branch = branch_proc.stdout.strip() or f"detached-{head_proc.stdout.strip()}"
+    return branch, head_proc.stdout.strip()
+
+
 def collect_diff_check_findings(repo_dir: Path, base_branch: str) -> list[str]:
     findings: list[str] = []
     seen: set[str] = set()
 
-    def add_output(stdout: str) -> None:
-        for raw_line in stdout.splitlines():
+    def add_lines(text: str) -> None:
+        for raw_line in text.splitlines():
             line = raw_line.strip()
             if line and line not in seen:
                 seen.add(line)
                 findings.append(line)
 
-    if run_git(repo_dir, ["rev-parse", "--verify", base_branch]).returncode == 0:
-        committed = run_git(repo_dir, ["diff", "--check", f"{base_branch}...HEAD"])
-        if committed.returncode != 0 and committed.stdout.strip():
-            add_output(committed.stdout)
-
-    staged = run_git(repo_dir, ["diff", "--cached", "--check"])
-    if staged.returncode != 0 and staged.stdout.strip():
-        add_output(staged.stdout)
-
-    worktree = run_git(repo_dir, ["diff", "--check"])
-    if worktree.returncode != 0 and worktree.stdout.strip():
-        add_output(worktree.stdout)
+    checks = [
+        ["diff", "--check", f"{base_branch}...HEAD"],
+        ["diff", "--cached", "--check"],
+        ["diff", "--check"],
+    ]
+    for git_args in checks:
+        proc = run_git(repo_dir, git_args)
+        if proc.returncode != 0:
+            if proc.stdout.strip():
+                add_lines(proc.stdout)
+            elif proc.stderr.strip():
+                raise RuntimeError(f"git {' '.join(git_args)} failed: {proc.stderr.strip()}")
+            else:
+                raise RuntimeError(f"git {' '.join(git_args)} failed with exit code {proc.returncode}")
 
     return findings
 
@@ -102,10 +125,7 @@ def run_tier0_review(
     cycle: int = 1,
     extra_findings: list[str] | None = None,
 ) -> Tier0Result:
-    branch_proc = run_git(repo_dir, ["branch", "--show-current"])
-    branch = branch_proc.stdout.strip() or "detached-head"
-    head_proc = run_git(repo_dir, ["rev-parse", "--short", "HEAD"])
-    head_sha = head_proc.stdout.strip() or "unborn"
+    branch, head_sha = validate_git_context(repo_dir, base_branch)
 
     findings = collect_diff_check_findings(repo_dir, base_branch)
     if extra_findings:
@@ -133,7 +153,12 @@ def main() -> int:
     parser.add_argument("--finding", action="append", default=[], help="Additional blocking finding.")
     args = parser.parse_args()
 
-    result = run_tier0_review(Path(args.repo).resolve(), args.base, args.cycle, args.finding)
+    try:
+        result = run_tier0_review(Path(args.repo).resolve(), args.base, args.cycle, args.finding)
+    except (ValueError, RuntimeError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+
     print(f"Score: {result.score} ({result.report_path})")
     return 0 if result.score == "5/5" else 1
 

@@ -7,7 +7,8 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO_ROOT / "skills" / "aj-review-loop" / "scripts"))
+SCRIPT_PATH = REPO_ROOT / "skills" / "aj-review-loop" / "scripts" / "tier0_review.py"
+sys.path.insert(0, str(SCRIPT_PATH.parent))
 
 from tier0_review import run_tier0_review  # noqa: E402
 
@@ -68,6 +69,29 @@ class TestAjReviewLoopTier0(unittest.TestCase):
             self.assertIn("trailing whitespace", text)
             self.assertNotIn("- **Score**: `5/5`", text)
 
+    def test_missing_base_branch_fails_without_writing_five_out_of_five(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = make_temp_repo(Path(tmp), trailing_ws=True)
+            with self.assertRaises(ValueError):
+                run_tier0_review(repo, base_branch="nonexistent/branch", cycle=1)
+            self.assertFalse((repo / ".aj-pstack" / "reviews").exists())
+
+            cli = subprocess.run(
+                [sys.executable, str(SCRIPT_PATH), "--repo", str(repo), "--base", "nonexistent/branch"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(cli.returncode, 0)
+            self.assertIn("Invalid base branch", cli.stderr)
+
+    def test_non_git_directory_fails_without_writing_score(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            non_repo = Path(tmp) / "plain-dir"
+            non_repo.mkdir()
+            with self.assertRaises(ValueError):
+                run_tier0_review(non_repo, base_branch="origin/main", cycle=1)
+            self.assertFalse((non_repo / ".aj-pstack" / "reviews").exists())
+
     def test_skill_markdown_requires_tier0_score_report(self) -> None:
         skill_md = REPO_ROOT / "skills" / "aj-review-loop" / "SKILL.md"
         self.assertTrue(skill_md.is_file(), "skills/aj-review-loop/SKILL.md must exist")
@@ -75,6 +99,7 @@ class TestAjReviewLoopTier0(unittest.TestCase):
         self.assertIn("Tier 0", content)
         self.assertIn("Score: 5/5", content)
         self.assertIn(".aj-pstack/reviews/", content)
+        self.assertIn("<skill-dir>/scripts/tier0_review.py", content)
 
 
 if __name__ == "__main__":

@@ -15,7 +15,7 @@ Compute changed LOC (`git diff --stat <base-branch>...HEAD` plus uncommitted edi
 
 | Risk tier | Criteria | Reviewers & budget | Max cycles |
 | :--- | :--- | :--- | :--- |
-| **Tier 0** | `<= 20 LOC` touching docs, CSS, copy, or non-code config only (zero logic, schema, API, or auth edits) | `0` subagents. Run `git diff --check`, `pstack:unslop`, `pstack:technical-writing`, and **write** the scored cycle report (via `scripts/tier0_review.py` or [references/rubric-and-report.md](references/rubric-and-report.md)). | `1` pass per fix cycle |
+| **Tier 0** | `<= 20 LOC` touching docs, CSS, copy, or non-code config only (zero logic, schema, API, or auth edits) | `0` subagents. Run `git diff --check`, `pstack:unslop`, `pstack:technical-writing`, and **write** the scored cycle report (via `<skill-dir>/scripts/tier0_review.py` or [references/rubric-and-report.md](references/rubric-and-report.md)). | `1` pass per fix cycle |
 | **Tier 1** | `21 to 200 LOC` in one repository on standard non-critical paths | `1` blind fresh-context reviewer covering all lenses sequentially. | `2` cycles |
 | **Tier 2** | `> 200 LOC` OR touches execution sandboxes, DB migrations/transactions, auth/RBAC, concurrency, public API contracts, or multi-repo boundaries | `2` parallel blind reviewers with non-colliding tool scopes (see below), optionally via `pstack:swarm` across distinct roles. | `3` cycles |
 
@@ -24,7 +24,7 @@ Compute changed LOC (`git diff --stat <base-branch>...HEAD` plus uncommitted edi
 For **Tier 0** changes (`<= 20 LOC` non-logic edits), run checks inline (`0` subagents) AND always write `.aj-pstack/reviews/<branch-slug>-cycle-<N>.md` so downstream handoff checks (`Score: 5/5`) have an explicit recorded report:
 
 ```bash
-python3 scripts/tier0_review.py --repo . --base <base-branch> --cycle <N>
+python3 <skill-dir>/scripts/tier0_review.py --repo . --base <base-branch> --cycle <N>
 ```
 
 - Review the diff inline with `pstack:unslop` and `pstack:technical-writing`; pass any inline prose defect with `--finding "..."`.
