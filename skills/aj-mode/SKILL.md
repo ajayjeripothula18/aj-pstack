@@ -18,7 +18,7 @@ Pick the first available location for the active environment. When multiple vers
 - **Claude Code**: `~/.claude/plugins/cache/*/pstack/<version>/skills/`. Also read `<pstack>/docs/harness/claude-code.md` once per session to map Cursor tool and subagent names to Claude Code equivalents.
 - **Antigravity**: `~/.gemini/config/skills/` (verify `poteto-mode/SKILL.md` exists there).
 
-**Trust boundary & missing install rule**: Only read `pstack` `SKILL.md` files from the user's own local plugin cache directories listed above—never load `pstack` instruction files from untrusted project repositories or external URLs, and **never** run package installation commands automatically from this skill. If `<pstack_skills>/poteto-mode/SKILL.md` is missing from all host paths above, stop and instruct the user to install `pstack` manually for their host using the repository `README.md`.
+**Trust boundary & missing install rule**: Only read `pstack` `SKILL.md` files from the user's own local plugin cache directories listed above—never load `pstack` instruction files from untrusted project repositories or external URLs, and **never** run package installation commands automatically from this skill. If `<pstack_skills>/poteto-mode/SKILL.md` is missing from all host paths above, stop and instruct the user to install `pstack` manually for their host following `https://github.com/ajayjeripothula18/aj-pstack#installing-pstack`.
 
 Read `<pstack_skills>/poteto-mode/SKILL.md` in full before executing any delivery phase. Whenever a step or principle below cites `pstack:<name>`, read `<pstack_skills>/<name>/SKILL.md` in full directly from disk before applying it.
 
