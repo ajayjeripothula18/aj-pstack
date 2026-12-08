@@ -18,14 +18,13 @@ Deliver coordinated features or contract changes across multiple Git repositorie
 Give every editing task its own isolated branch and worktree off `<base-branch>` (for example `origin/main`). Never edit directly on shared integration branches, and never share one checkout across parallel tasks.
 
 Inside each affected repository:
-1. Fetch latest refs: `git fetch origin`.
-2. When `gh` is authorized, check `gh pr list` to spot overlapping open PRs.
-3. Create a unique worktree and branch (if the directory exists, choose a new slug rather than forcing or reusing):
+1. Fetch latest refs (`git fetch origin`) and inspect local `git worktree list` and `git branch -a` to avoid overlapping worktrees.
+2. Create a unique worktree and branch (if the directory exists, choose a new slug rather than forcing or reusing):
    ```bash
    git worktree add .worktrees/<task-slug> -b <type>/<task-slug> <base-branch>
    ```
-4. Ensure `.worktrees/` is listed in `<repo>/.git/info/exclude` rather than modifying tracked `.gitignore`.
-5. If parallel workers run across repositories via `pstack:swarm`, assign one worker per repository in its own `.worktrees/<task-slug>`.
+3. Ensure `.worktrees/` is listed in `<repo>/.git/info/exclude` rather than modifying tracked `.gitignore`.
+4. If parallel workers run across repositories via `pstack:swarm`, assign one worker per repository in its own `.worktrees/<task-slug>`.
 
 ### Sharing `node_modules` safely across worktrees
 
