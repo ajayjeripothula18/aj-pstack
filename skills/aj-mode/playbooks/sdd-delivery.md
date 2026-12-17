@@ -6,7 +6,7 @@ Before starting Step 2, complete Step 1 of `../SKILL.md` to resolve `<pstack_ski
 
 ## 1. Locate and Orient
 
-1. Confirm `<pstack_skills>` is resolved (newest installed version wins; in remote Antigravity sessions, ensure the global install from `pstack.lock` is present in `~/.gemini/config/skills/`).
+1. Confirm `<pstack_skills>` is already installed in the host's local plugin directory (newest version wins); if missing, stop and ask the user to install `pstack` manually rather than running an automated install.
 2. Read the task specification, repository `AGENTS.md`, and current branch/worktree state (`git status`, `git branch --show-current`).
 3. Restate the concrete goal and the smallest change that achieves it.
 
