@@ -9,10 +9,11 @@ import sys
 from pathlib import Path
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
+ROOT = SCRIPTS_DIR.parent
 
 
-def run_step(args: list[str]) -> int:
-    proc = subprocess.run([sys.executable, *args])
+def run_step(args: list[str], cwd: Path | None = None) -> int:
+    proc = subprocess.run([sys.executable, *args], cwd=cwd)
     return proc.returncode
 
 
@@ -28,15 +29,16 @@ def main() -> int:
     if args.head:
         hygiene_args.extend(["--head", args.head])
 
-    checks = [
-        [str(SCRIPTS_DIR / "check_skill_prefixes.py")],
-        [str(SCRIPTS_DIR / "check_excluded_and_scrub.py")],
-        hygiene_args,
-        [str(SCRIPTS_DIR / "check_pstack_refs.py")],
+    checks: list[tuple[list[str], Path | None]] = [
+        (["-m", "unittest", "discover", "-s", "tests", "-v"], ROOT),
+        ([str(SCRIPTS_DIR / "check_skill_prefixes.py")], None),
+        ([str(SCRIPTS_DIR / "check_excluded_and_scrub.py")], None),
+        (hygiene_args, None),
+        ([str(SCRIPTS_DIR / "check_pstack_refs.py")], None),
     ]
 
-    for cmd in checks:
-        rc = run_step(cmd)
+    for cmd, cwd in checks:
+        rc = run_step(cmd, cwd=cwd)
         if rc != 0:
             return rc
 

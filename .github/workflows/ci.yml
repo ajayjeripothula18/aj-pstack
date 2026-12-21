@@ -23,6 +23,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Run unit tests
+        run: python3 -m unittest discover -s tests -v
+
       - name: Check skill prefixes and layout
         run: python3 scripts/check_skill_prefixes.py
 
