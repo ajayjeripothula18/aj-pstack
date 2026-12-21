@@ -18,7 +18,7 @@
 When running in a fresh remote Antigravity environment without `~/.gemini/config/skills/poteto-mode/SKILL.md`, install the SHA pinned in `pstack.lock` non-interactively before invoking `aj-*` workflows:
 
 ```bash
-SHA=$(python3 -c 'import json; print(json.load(open("pstack.lock"))["sha"])')
+SHA=$(python3 -c 'import json, urllib.request; print(json.load(urllib.request.urlopen("https://raw.githubusercontent.com/ajayjeripothula18/aj-pstack/main/pstack.lock"))["sha"])') &&
 npx --yes skills add "https://github.com/cursor/plugins/tree/${SHA}/pstack/skills" --skill '*' -g -a antigravity -y
 ```
 

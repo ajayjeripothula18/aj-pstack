@@ -22,7 +22,7 @@ npx skills add ajayjeripothula18/aj-pstack
 
 ## Installing `pstack`
 
-`aj-pstack` pins `pstack` in [pstack.lock](pstack.lock) (currently SHA `eae858f3b0c8f6feb1cc2b37095d13133261fc58`, version `0.15.51`). `pstack` is installed globally rather than vendored in this repository.
+`aj-pstack` pins `pstack` in [pstack.lock](pstack.lock). `pstack` is installed globally rather than vendored in this repository.
 
 - **Cursor**: install the `pstack` plugin from the Cursor marketplace (`/add-plugin pstack`).
 - **Claude Code**:
@@ -32,7 +32,7 @@ npx skills add ajayjeripothula18/aj-pstack
   ```
 - **Antigravity (local and remote sessions)**:
   ```bash
-  SHA=$(python3 -c 'import json; print(json.load(open("pstack.lock"))["sha"])')
+  SHA=$(python3 -c 'import json, urllib.request; print(json.load(urllib.request.urlopen("https://raw.githubusercontent.com/ajayjeripothula18/aj-pstack/main/pstack.lock"))["sha"])') &&
   npx --yes skills add "https://github.com/cursor/plugins/tree/${SHA}/pstack/skills" --skill '*' -g -a antigravity -y
   ```
   Pass `-y` in non-interactive or remote sessions so `skills add` installs all `pstack` skills into `~/.gemini/config/skills/` without waiting on a prompt.
