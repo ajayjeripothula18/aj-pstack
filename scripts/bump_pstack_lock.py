@@ -7,6 +7,7 @@ import argparse
 import base64
 import difflib
 import json
+import re
 import sys
 import urllib.parse
 from dataclasses import dataclass
@@ -43,6 +44,21 @@ class BumpPlan:
     refs_checked: int
     skill_count: int
     missing_refs: list[str]
+
+
+def fetch_path_tree_sha(repo: str, commit_sha: str, path: str) -> str:
+    normalized = path.strip().strip("/")
+    if not normalized:
+        raise RuntimeError("FAIL [bump]: lock path is empty")
+    quoted_path = urllib.parse.quote(normalized, safe="/")
+    endpoint = f"repos/{repo}/git/trees/{commit_sha}:{quoted_path}"
+    payload = github_get_json(endpoint)
+    if not isinstance(payload, dict):
+        raise RuntimeError(f"FAIL [bump]: unexpected GitHub API payload for {endpoint}")
+    tree_sha = payload.get("sha", "")
+    if not isinstance(tree_sha, str) or not re.fullmatch(r"[0-9a-f]{40}", tree_sha):
+        raise RuntimeError(f"FAIL [bump]: invalid tree SHA returned for {repo}@{commit_sha}:{normalized}")
+    return tree_sha
 
 
 def fetch_latest_upstream_commit(repo: str, path: str) -> tuple[str, str]:
@@ -117,11 +133,12 @@ def plan_bump(lock_file: Path = LOCK_FILE, root: Path = ROOT) -> BumpPlan:
     old_version = str(lock.get("version", "unknown"))
 
     new_sha, commit_date = fetch_latest_upstream_commit(repo, path)
-    if new_sha == old_sha:
+
+    def up_to_date_noop(latest_sha: str) -> BumpPlan:
         return BumpPlan(
             updated=False,
             old_sha=old_sha,
-            new_sha=new_sha,
+            new_sha=latest_sha,
             old_version=old_version,
             new_version=old_version,
             branch=BUMP_BRANCH,
@@ -133,6 +150,14 @@ def plan_bump(lock_file: Path = LOCK_FILE, root: Path = ROOT) -> BumpPlan:
             skill_count=0,
             missing_refs=[],
         )
+
+    if new_sha == old_sha:
+        return up_to_date_noop(new_sha)
+
+    old_tree_sha = fetch_path_tree_sha(repo, old_sha, path)
+    new_tree_sha = fetch_path_tree_sha(repo, new_sha, path)
+    if old_tree_sha == new_tree_sha:
+        return up_to_date_noop(new_sha)
 
     new_version = fetch_upstream_version(repo, path, new_sha, old_version)
     new_lock_data = dict(lock)
